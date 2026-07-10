@@ -1,383 +1,177 @@
-# TripBi - Project Context for Claude
+# TripBi — Project Context for Claude
 
-## Project Status
+**This file holds durable context and rules. It is NOT a status log.** Current work state lives in `tasks/NEXT_PRIORITIES.md` — history lives in `git log`.
 
-**Last Updated:** February 14, 2026
+> **Precedence note (2026-07-09):** `PROJECT_STATE.md` was retired — it had been frozen since 2026-01-19 and contradicted reality. Its Locked Decisions table was preserved below. `.cursorrules` is now a thin pointer to this file. If any doc disagrees with `git log`, trust git.
 
-### Current State - MVP Features
+## Read order (every session, before writing any code)
 
-| Feature | Status | Notes |
-|---------|--------|-------|
-| **Phase 1: Trip Management** | ✅ Complete | Create trips, view list, trip detail with tabs |
-| **Phase 2: Proposals System** | ✅ Complete | 6 categories, create/view proposals |
-| **Phase 3: Voting & Comments** | ✅ Complete | Vote Yes/No/Pass, add comments |
-| **Phase 4: Booking Tracker** | ✅ Complete | Mark as booked, view group status |
-| **Phase 5: Timeline View** | ✅ Complete | Auto-generated from decided proposals |
-| **Phase 6: Member Invites** | ✅ Complete | Email + shareable link both work |
-| **Personal Reactions** | ✅ Complete | Private interest tracking (Interested/Maybe/Not for me) |
-| **Trip Status** | ✅ Complete | Planning/Active/Completed badges |
-| **Day Filter** | ✅ Complete | Filter proposals by trip day |
-| **Timezone Support** | ✅ Complete | Destination + home timezone display |
-| **Trip Settings** | ✅ Complete | Edit trip details, delete trip (admin only) |
-| **Timeline Export** | ✅ Complete | PDF download + shareable public link |
-| **Profile Page** | ✅ Complete | View user info, sign out (read-only) |
-| **SplitBi Integration** | ✅ Complete | Expense tracking via SplitBi API (Expenses tab) |
-
-### Infrastructure Status
-
-| Item | Status | Notes |
-|------|--------|-------|
-| Firebase project (tripbi-dev) | ✅ | Auth, Firestore, Storage configured |
-| Firestore security rules | ✅ | Deployed for trips/proposals/bookings/invitations |
-| Firestore indexes | ✅ | trips (members + createdAt), proposals (tripId + createdAt) |
-| State-based routing | ✅ | Like SplitBi pattern |
-| Pi-inspired UI | ✅ | Warm cream (#F5F0E8), forest green (#2D5A4A) |
-| Cloud Functions | ✅ | sendInviteEmail function built |
-| Email service (Resend) | ✅ | Integrated via Cloud Functions |
-| Production environment | 🔲 | tripbi-prod not created yet |
-| Custom domain | 🔲 | tripbi.app registered, not configured |
+1. **This file** — rules, architecture, workflow.
+2. **`tasks/NEXT_PRIORITIES.md`** — single source of truth for current status and "what's next". TripBi has had long idle stretches; never assume the status tables are live — verify against `git log --oneline -10`.
 
 ---
 
-## What's Been Built
+## What TripBi Is
 
-### Components Created
+TripBi is a group trip-planning platform: create trips, propose activities in 6 categories, vote (Yes/No/Pass) and comment, track bookings, auto-generate a timeline (with PDF export + shareable public link), and invite members by email or link. Optional expense tracking is delegated to its sibling app **SplitBi** via SplitBi's REST API.
 
-**UI Components** (`src/components/ui/`)
-- `Modal.tsx` - Reusable modal with dialog element
-- `Avatar.tsx` - User avatar with initials fallback + AvatarGroup
-- `EmptyState.tsx` - Empty state placeholder
-- `CategoryIcon.tsx` - Icons for 6 proposal categories
-- `TimeDisplay.tsx` - Dual-timezone time display (full + compact)
-- `TimezoneSelector.tsx` - Searchable timezone dropdown
-
-**Utilities** (`src/utils/`)
-- `timezone.ts` - Timezone utilities, city mappings, offset calculations
-
-**Modals** (`src/components/modals/`)
-- `CreateTripModal.tsx` - Trip creation form
-- `CreateProposalModal.tsx` - Category selector + details form
-- `ProposalDetailModal.tsx` - Full proposal view with voting/comments
-- `InviteMemberModal.tsx` - Email invites + shareable link
-- `BookingModal.tsx` - Mark proposal as booked
-- `TripSettingsModal.tsx` - Edit/delete trip, timezone settings
-
-**Trip Features** (`src/features/trips/`)
-- `TripCard.tsx` - Trip card with cover, dates, members
-- `TripList.tsx` - Grid of trip cards
-
-**Proposal Features** (`src/features/proposals/`)
-- `StatusBadge.tsx` - Proposed/Discussing/Decided badges
-- `CategorySelector.tsx` - 6-category grid selector
-- `ProposalCard.tsx` - Proposal summary card with personal reactions
-- `ProposalList.tsx` - List with status and day filters
-- `CommentItem.tsx` - Single comment display
-- `CommentForm.tsx` - Add comment input
-- `CommentList.tsx` - Comments section
-
-**Voting Features** (`src/features/voting/`)
-- `VoteButtons.tsx` - Yes/No/Pass buttons
-- `VoteResults.tsx` - Progress bar + voter list
-
-**Booking Features** (`src/features/bookings/`)
-- `BookingCard.tsx` - Individual booking display
-- `BookingForm.tsx` - Mark as booked form
-- `MyBookings.tsx` - Personal bookings view
-- `TripBookingStatus.tsx` - Group booking dashboard
-
-**Timeline Features** (`src/features/timeline/`)
-- `TimelineItem.tsx` - Single timeline entry
-- `TimelineDay.tsx` - Day grouping
-- `TimelineView.tsx` - Full timeline with day groups
-- `TimelineExport.tsx` - PDF export + shareable link generation
-
-**SplitBi Integration** (`src/features/splitbi/`)
-- `ExpenseTracker.tsx` - Main expense tracking UI with enable/sync/summary
-- `ExpenseSummary.tsx` - Group balance summary and simplified debts
-- `ExpenseList.tsx` - Recent expenses list
-
-**SplitBi Hooks & API** (`src/hooks/`, `src/lib/`)
-- `useSplitBi.ts` - Hook for SplitBi API operations (create group, fetch summary, sync members, send invites)
-- `splitbi.ts` - SplitBi REST API client (email-based identification)
-
-**Pages** (`src/pages/`)
-- `Home.tsx` - Landing (logged out) / Dashboard (logged in)
-- `Trips.tsx` - Trip list page
-- `TripDetail.tsx` - Trip workspace with 3 tabs
-- `AcceptInvite.tsx` - Invitation acceptance flow
-- `Profile.tsx` - User profile page (read-only)
-- `SharedTimeline.tsx` - Public timeline view (no auth required)
-
-**Cloud Functions** (`functions/src/`)
-- `index.ts` - sendInviteEmail function (Resend integration)
-
-### Data Model (Firestore)
-
-```
-trips/{tripId}
-  - name, destination, description
-  - startDate, endDate
-  - createdBy, createdAt, updatedAt
-  - members: string[] (UIDs for array-contains query)
-  - memberDetails: TripMember[]
-  - status: 'planning' | 'active' | 'completed'
-  - splitbiGroupId? (optional)
-
-proposals/{proposalId}
-  - tripId, category, status, title, description
-  - details: Record<string, unknown>
-  - createdBy, createdAt, updatedAt
-  - scheduledDate?, scheduledTime?
-  - votes: Vote[]
-  - comments: Comment[]
-  - reactions?: Reaction[] (private interest: interested/maybe/not_interested)
-
-trips/{tripId} (additional fields)
-  - timezoneSettings?: { destinationTimezone, homeTimezone?, showHomeTimezone }
-
-bookings/{bookingId}
-  - tripId, proposalId, userId
-  - status: 'pending' | 'confirmed'
-  - confirmationNumber?, proofUrl?, notes?
-  - bookedForCount, bookedAt?, createdAt
-
-invitations/{invitationId}
-  - tripId, tripName, email?, token
-  - status: 'pending' | 'accepted' | 'expired'
-  - createdBy, createdAt, expiresAt
-  - acceptedBy?, acceptedAt?
-
-sharedTimelines/{token}
-  - id, tripId, tripName, destination
-  - startDate, endDate
-  - token, createdBy, createdAt
-  - expiresAt? (optional expiration)
-  - proposals: ShareableProposal[] (snapshot of decided proposals)
-```
+- **Dev (live):** https://tripbi-dev.web.app
+- **Prod:** `tripbi-prod` alias exists in `.firebaserc`, and `tripbi.app` is registered — but production is **not validated**: no `.env.production` values, hosting/domain not confirmed. Treat prod as not ready until `tasks/NEXT_PRIORITIES.md` says otherwise.
+- **Delivery model:** web-only PWA today. No Capacitor is installed (native was a "later" locked decision; the current strategic lean across both apps is PWA-first — see NEXT_PRIORITIES).
+- **MVP status:** all six MVP phases + SplitBi integration complete as of 2026-02-14. Dormant since (Dependabot only).
 
 ---
 
-## What Needs To Be Built
+## Hard Rules
 
-### Future Features
-
-- Push notifications
-- Leave trip (for non-admin members)
-- Member role management (admin/member permissions)
-- Trip cover image upload
-- Edit profile (change display name, photo)
-- Production environment (tripbi-prod)
-- Custom domain setup (tripbi.app)
+1. **Step zero after idle periods: confirm the app runs.** `.env.development` is gitignored and machine-local (backup copy: `C:\Users\sujit\OneDrive\2_Technology\Products\TripBi\temp-copy`). If `npm run dev` fails on Firebase config, restore the env file first.
+2. **`npm run check` (tsc + eslint) must pass before every commit.** Never commit failing checks or tests.
+3. **`npm run build` and `build:dev` auto-increment the build number** (`scripts/bump-build.js` side effect). For throwaway/verification builds use `npm run build:no-bump`.
+4. **Deploy to dev before prod, always.** Use the npm scripts (they select build mode + Firebase project correctly); don't hand-roll `firebase deploy`.
+5. **Don't re-debate Locked Decisions** (table below) without explicit user request.
+6. **Don't apply SplitBi's brand here.** TripBi's design system is Pi-inspired warm cream + forest green — NOT SplitBi's navy + teal. The repos share patterns, not palettes.
+7. **Repo docs beat Claude auto-memory.** Memory is machine-local; this repo may be touched from multiple machines.
 
 ---
 
-## Quick Reference
+## Locked Decisions (preserved from PROJECT_STATE.md — do not revisit unprompted)
+
+| # | Decision | Choice |
+|---|---|---|
+| 1 | Frontend | React 19 + TypeScript + Vite |
+| 2 | Backend | Firebase (Firestore, Auth, Functions, Storage) |
+| 3 | Styling | Tailwind CSS |
+| 4 | Mobile | Capacitor, Android first — **deferred; not installed yet** |
+| 5 | Environments | Separate dev/prod Firebase projects |
+| 6 | CI/CD | GitHub Actions |
+| 7 | SplitBi auth | API key (MVP) |
+| 8 | iOS builds | Local Mac builds |
+| 9 | Versioning | `version.json` + auto-increment build number |
+| 10 | Design system | Warm cream bg, forest green primary, Inter font, dark mode |
+
+---
+
+## Tech Stack
+
+| Layer | Tech |
+|---|---|
+| Frontend | React 19 + TypeScript + Vite (code under `src/` — unlike SplitBi's root layout) |
+| Styling | Tailwind via `tailwind.config.js` + component classes in `src/styles/index.css` |
+| Backend | Firebase JS SDK **v10** (note: SplitBi is on v12 — don't copy version-specific patterns blindly) |
+| Functions | `functions/` — `sendInviteEmail` via Resend (from `invite@mail.tripbi.app`) |
+| Testing | Vitest (`src/**/*.test.ts(x)`) + Playwright (`playwright.config.ts`) |
+| CI | `.github/workflows/`: ci, deploy-dev, deploy-prod, auto-merge (Dependabot) |
 
 ### Commands
 
 ```bash
-# Local Development
-npm run dev                    # Start dev server (localhost:5173)
-npm run check                  # TypeScript + ESLint (pre-deploy check)
-npm run lint                   # ESLint only
-npm run test                   # Run unit tests (vitest)
-npm run test:run              # Run tests once (CI mode)
-
-# Deploy (use these — they handle build mode + Firebase project automatically)
-npm run deploy                 # Build + deploy to tripbi-dev (testing)
-npm run deploy:prod            # Build + deploy to tripbi-prod (production)
-npm run deploy:rules           # Deploy Firestore rules + indexes to dev
-npm run deploy:functions       # Build + deploy Cloud Functions to dev
-
-# Build only (without deploying)
-npm run build                  # Production build (uses .env.production)
-npm run build:dev              # Dev build (uses .env.development)
+npm run dev              # localhost:5173 (needs .env.development)
+npm run check            # tsc -b && eslint . — run before every commit
+npm run test:run         # Vitest once (test = watch mode)
+npm run deploy           # build:dev + deploy hosting → tripbi-dev
+npm run deploy:prod      # build + deploy → tripbi-prod (NOT validated yet)
+npm run deploy:rules     # Firestore rules + indexes → dev
+npm run deploy:functions # build + deploy Cloud Functions → dev
+npm run build:no-bump    # build WITHOUT incrementing build number
+npm run version:patch|minor|major|sync   # version.json management
 ```
 
-### Daily Developer Workflow
+Daily flow: local (`npm run dev`) → check → deploy to dev → verify on tripbi-dev.web.app → (once prod is validated) deploy:prod. Full detail: `docs/guides/DAILY_WORKFLOW.md`.
+
+### Architecture
+
+- **State-based routing** in `src/App.tsx` (no react-router) — same pattern as SplitBi: `Screen` union type, `activeScreen` state, modal-open booleans, `useMemo` derived state.
+- Screen types: `'home' | 'dashboard' | 'trips' | 'trip-detail' | 'profile' | 'create' | 'invite' | 'shared-timeline'`.
 
 ```
-LOCAL DEV  ──►  DEV (testing)  ──►  PROD (live)
-npm run dev     npm run deploy      npm run deploy:prod
-localhost:5173  tripbi-dev.web.app  tripbi.app
+src/
+├── App.tsx            # App shell: state, routing, modals
+├── types/index.ts     # Trip, Proposal, Booking, Invitation, … types
+├── pages/             # Home, Trips, TripDetail (3 tabs), Profile, AcceptInvite, SharedTimeline
+├── features/          # trips/, proposals/, voting/, bookings/, timeline/, splitbi/, auth/
+├── components/ui/     # Modal, Avatar, EmptyState, CategoryIcon, TimeDisplay, TimezoneSelector
+├── components/modals/ # CreateTrip, CreateProposal, ProposalDetail, InviteMember, Booking, TripSettings
+├── hooks/useSplitBi.ts  # SplitBi API operations
+├── lib/splitbi.ts       # SplitBi REST client (email-based identity)
+└── utils/timezone.ts    # Timezone utilities
+functions/src/index.ts   # sendInviteEmail (Resend)
+firestore.rules / firestore.indexes.json / storage.rules
 ```
 
-1. **Work locally:** `npm run dev`
-2. **Check before deploy:** `npm run check`
-3. **Deploy to dev for testing:** `npm run deploy`
-4. **Deploy to production:** `npm run deploy:prod` *(when tripbi-prod is set up)*
+### Data model (Firestore)
 
-**See `docs/guides/DAILY_WORKFLOW.md` for full details on how env vars and build modes work.**
+```
+trips/{tripId}          name, destination, dates, members: string[] (UIDs), memberDetails,
+                        status: planning|active|completed, splitbiGroupId?, timezoneSettings?
+proposals/{proposalId}  tripId, category, status, title, details, votes[], comments[],
+                        reactions?[] (private: interested/maybe/not_interested), scheduledDate?
+bookings/{bookingId}    tripId, proposalId, userId, status: pending|confirmed, confirmationNumber?
+invitations/{invId}     tripId, email?, token, status: pending|accepted|expired, expiresAt
+sharedTimelines/{token} snapshot of decided proposals for public no-auth viewing
+```
 
-### Environment Files
+### Code style (absorbed from the old .cursorrules — these remain the rules)
 
-| File | Purpose | Used By |
-|------|---------|---------|
-| `.env.development` | tripbi-dev Firebase config | `npm run dev`, `npm run deploy` |
-| `.env.production` | tripbi-prod Firebase config | `npm run build`, `npm run deploy:prod` |
-| `.env.example` | Template for required variables | Reference only |
+- Strict TypeScript; interfaces over types for object shapes; enums for fixed value sets (ProposalStatus, VoteType)
+- Functional components, named exports, custom hooks for Firebase interactions, tests co-located
+- **Always unsubscribe Firestore listeners** in useEffect cleanup
+- **Use Firebase `Timestamp`, not JS `Date`**, for stored dates
+- Batch writes when updating multiple documents; subcollections for one-to-many
+- Naming: components PascalCase (`TripCard.tsx`), hooks `useX.ts`, utils camelCase, constants SCREAMING_SNAKE_CASE
+- Feature-based layout: `features/[feature]/{components,hooks,types,utils}`; shared UI in `components/ui`
+- Mobile-first: Tailwind responsive prefixes, minimum 44×44px touch targets, safe-area-inset variables
+- Security: never commit `.env` files; all API keys via env vars; third-party service keys live in Cloud Functions only (never client-side); validate user input before Firestore writes
 
-**Note:** `.env.development` contains real API keys for tripbi-dev. `.env.production` has placeholders until tripbi-prod is set up.
+### Design system (Pi-inspired — locked)
 
-### Key Files
-
-| File | Purpose |
-|------|---------|
-| `src/App.tsx` | Main app with state management, routing, modals |
-| `src/types/index.ts` | TypeScript types for Trip, Proposal, Booking, etc. |
-| `firestore.rules` | Security rules for all collections |
-| `firestore.indexes.json` | Required composite indexes |
-| `tailwind.config.js` | Design system colors |
-| `src/styles/index.css` | Component classes (btn-primary, card, etc.) |
-
-### Design System
-
-**Colors (Pi-inspired, NOT original teal)**
-- Background: `cream-200` (#F5F0E8) - warm cream
-- Primary: `primary-500` (#2D5A4A) - forest green
-- Primary text: `primary-700` (#1D4739)
-- Cards: `cream-300` (#EDE5D8)
-
-**Component Classes**
-- `btn-primary` - Forest green pill button
-- `btn-outline` - Outline pill button
-- `card` - Cream card with rounded corners
-- `input` - Pill-shaped input
-- `input-rounded` - Rounded input (for textarea)
+- Background `cream-200` #F5F0E8 · Cards `cream-300` #EDE5D8 · Primary `primary-500` #2D5A4A forest green · Primary text `primary-700` #1D4739
+- Component classes: `btn-primary`, `btn-outline`, `card`, `input`, `input-rounded` (in `src/styles/index.css`)
+- Details: `docs/architecture/DESIGN_SYSTEM.md`
 
 ---
 
-## Architecture Notes
+## SplitBi Integration
 
-### State Management Pattern (from SplitBi)
+TripBi calls SplitBi's REST API with an API key; **email addresses** are the cross-project identity (Firebase UIDs differ between projects). SplitBi creates placeholder users for unknown emails; they gain access when they sign in with that email.
 
-```typescript
-// App.tsx structure
-const [activeScreen, setActiveScreen] = useState<Screen>('home')
-const [activeTripId, setActiveTripId] = useState<string | null>(null)
-const [trips, setTrips] = useState<Trip[]>([])
-const [proposals, setProposals] = useState<Proposal[]>([])
-const [bookings, setBookings] = useState<Booking[]>([])
+Flow: "Enable Expense Tracking" → `POST /v1/groups` with member emails → store returned `groupId` in trip's `splitbiGroupId` → optional email invites → members add expenses in SplitBi → TripBi renders summary via `GET /v1/groups/:id/summary` + `/expenses`; new trip members sync via `POST /v1/groups/:id/members`.
 
-// Modal state
-const [isCreateTripModalOpen, setIsCreateTripModalOpen] = useState(false)
-const [isCreateProposalModalOpen, setIsCreateProposalModalOpen] = useState(false)
-const [viewingProposalId, setViewingProposalId] = useState<string | null>(null)
-
-// Derived state with useMemo
-const activeTrip = useMemo(() => trips.find(t => t.id === activeTripId), [...])
-const activeProposals = useMemo(() => proposals.filter(p => p.tripId === activeTripId), [...])
-```
-
-### Screen Types
-
-```typescript
-type Screen = 'home' | 'dashboard' | 'trips' | 'trip-detail' | 'profile' | 'create' | 'invite' | 'shared-timeline'
-```
-
-### Invite Flow
-
-1. Trip member clicks "Invite" button → InviteMemberModal opens
-2. **Option A (email):** Enter email → Creates invitation in Firestore → Cloud Function sends email
-3. **Option B (link):** Click "Generate Link" → Creates invitation → Copy link to share
-4. Invitee opens link → AcceptInvite page → Sign in with Google → Join trip
-
-### SplitBi Integration
-
-TripBi integrates with SplitBi for expense tracking. Key details:
-
-**Architecture:**
-- Uses email addresses as the common identifier (Firebase UIDs differ between projects)
-- TripBi calls SplitBi's REST API (`/api/v1/*`) with API key authentication
-- SplitBi creates placeholder users for emails that don't have accounts yet
-
-**Flow:**
-1. User clicks "Enable Expense Tracking" on Expenses tab
-2. TripBi calls SplitBi API to create a group with trip members' emails
-3. SplitBi returns `groupId`, stored in trip's `splitbiGroupId` field
-4. User optionally sends email invites to notify members
-5. Members add expenses in SplitBi app (same email = auto-access)
-6. TripBi fetches and displays expense summary from SplitBi
-
-**API Endpoints Used:**
-- `POST /v1/groups` - Create expense group
-- `GET /v1/groups/:id/summary` - Get balances and debts
-- `GET /v1/groups/:id/expenses` - Get recent expenses
-- `POST /v1/groups/:id/members` - Sync new trip members
-- `POST /v1/groups/:id/invite` - Send email invites
-
-**Environment Variables:**
-```
-VITE_SPLITBI_API_URL=https://us-central1-splitbi-dev.cloudfunctions.net/api
-VITE_SPLITBI_API_KEY=<api-key-for-tripbi>
-```
+Env vars: `VITE_SPLITBI_API_URL` (dev: `https://us-central1-splitbi-dev.cloudfunctions.net/api`), `VITE_SPLITBI_API_KEY`.
+Contract: `docs/integrations/SPLITBI_API_SPEC.md`. Server side lives in `../splitbi/functions/src/api/`.
 
 ---
 
-## Environment Setup
+## Definition of Done
 
-### Initial Setup (One-time)
-
-1. **Install dependencies:**
-   ```bash
-   npm install
-   cd functions && npm install && cd ..
-   ```
-
-2. **Set up Resend API Key as Firebase Secret:**
-   ```bash
-   npx firebase functions:secrets:set RESEND_API_KEY
-   # Enter your Resend API key when prompted
-   ```
-
-3. **Deploy Cloud Functions:**
-   ```bash
-   cd functions && npm run build
-   npx firebase deploy --only functions
-   ```
-
-4. **Deploy Firestore rules and indexes:**
-   ```bash
-   npx firebase deploy --only firestore:rules
-   npx firebase deploy --only firestore:indexes
-   ```
-
-### Regular Deployment
-
-**For tripbi-dev (development):**
-```bash
-npm run deploy:dev
-```
-
-**For tripbi-prod (production):** *(when ready)*
-```bash
-npm run deploy:prod
-```
-
-### Resend Email Configuration
-
-The email function sends from `invite@mail.tripbi.app`. Domain setup:
-- Subdomain: `mail.tripbi.app` verified in Resend
-- DNS records: DKIM, SPF, MX configured per Resend instructions
-- Region: us-east-1 (North Virginia)
-
-**Note:** The shareable link option works without email - users can copy the link and share via any channel.
-
-### Firebase Projects
-
-| Environment | Project ID | Hosting URL | Config File |
-|-------------|------------|-------------|-------------|
-| Development | tripbi-dev | tripbi-dev.web.app | `.env.development` |
-| Production | tripbi-prod | tripbi.app | `.env.production` |
-
-**Note:** API keys and secrets are stored in `.env.*` files (not committed to git). See `.env.example` for required variables.
+- [ ] `npm run check` passes (TypeScript + ESLint)
+- [ ] `npm run test:run` passes; new logic has tests
+- [ ] Firestore rule/index changes deployed via `npm run deploy:rules` and reflected in `firestore.rules`/`firestore.indexes.json`
+- [ ] Verified on https://tripbi-dev.web.app after `npm run deploy`
+- [ ] `tasks/NEXT_PRIORITIES.md` updated if status or priorities changed
+- [ ] Committed and pushed — nothing stranded locally
 
 ---
 
-## Related Documentation
+## What NOT to Do
 
-- `docs/FEATURES.md` - **All implemented features reference** (user-facing)
-- `docs/product/TripBi_Product_Spec-v01-12182025.md` - Original product spec
-- `docs/architecture/DESIGN_SYSTEM.md` - Design system details
-- `docs/integrations/SPLITBI_API_SPEC.md` - Splitbi API contract
-- `docs/guides/` - Various guides
+- ❌ Never commit failing `npm run check` or tests
+- ❌ Never run `npm run build`/`build:dev` casually — it bumps the build number; use `build:no-bump`
+- ❌ Never deploy to prod before dev verification (and prod isn't validated yet at all)
+- ❌ Never use SplitBi's navy/teal palette or copy its inline-Tailwind-in-index.html pattern — TripBi has a real `tailwind.config.js`
+- ❌ Never use JS `Date` for Firestore-stored dates — `Timestamp`
+- ❌ Never leave Firestore listeners without cleanup
+- ❌ Never resurrect `PROJECT_STATE.md` — status lives in `tasks/NEXT_PRIORITIES.md`
+- ❌ Never trust stale status tables after idle months — verify with `git log` first
+
+---
+
+## Related Docs
+
+- `tasks/NEXT_PRIORITIES.md` — **living tracker: current status, priorities, resume prompt**
+- `docs/FEATURES.md` — implemented features reference
+- `docs/guides/DAILY_WORKFLOW.md` — env vars + build modes in detail
+- `docs/integrations/SPLITBI_API_SPEC.md` — SplitBi API contract
+- `docs/architecture/DESIGN_SYSTEM.md` — design system details
+- `docs/product/TripBi_Product_Spec-v01-12182025.md` — original product spec
+
+*Durable-context file last reviewed: 2026-07-09. If this file and reality disagree, trust `git log` + `tasks/NEXT_PRIORITIES.md`, then fix this file.*
