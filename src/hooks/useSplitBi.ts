@@ -13,7 +13,6 @@ import { Trip } from '../types'
 
 interface UseSplitBiResult {
   // State
-  isConfigured: boolean
   isLoading: boolean
   error: string | null
   summary: GroupSummary | null
@@ -23,8 +22,8 @@ interface UseSplitBiResult {
   createExpenseGroup: (trip: Trip, currency?: string) => Promise<string | null>
   fetchSummary: () => Promise<void>
   fetchExpenses: (limit?: number) => Promise<void>
-  syncMembers: (trip: Trip) => Promise<void>
-  sendInviteEmails: (trip: Trip, inviterName: string, inviterEmail: string) => Promise<{ sentCount: number; failedCount: number } | null>
+  syncMembers: () => Promise<void>
+  sendInviteEmails: () => Promise<{ sentCount: number; failedCount: number } | null>
   unlinkExpenseGroup: () => Promise<void>
   clearError: () => void
 }
@@ -35,7 +34,7 @@ export function useSplitBi(trip: Trip | null): UseSplitBiResult {
   const [summary, setSummary] = useState<GroupSummary | null>(null)
   const [expenses, setExpenses] = useState<ExpenseInfo[]>([])
 
-  const isConfigured = splitbiApi.isConfigured()
+  const tripId = trip?.id
   const groupId = trip?.splitbiGroupId
 
   // Clear error
@@ -43,13 +42,13 @@ export function useSplitBi(trip: Trip | null): UseSplitBiResult {
 
   // Fetch summary when trip has a linked group
   const fetchSummary = useCallback(async () => {
-    if (!groupId) return
+    if (!groupId || !tripId) return
 
     setIsLoading(true)
     setError(null)
 
     try {
-      const data = await splitbiApi.getGroupSummary(groupId)
+      const data = await splitbiApi.getGroupSummary(tripId)
       setSummary(data)
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to fetch expense summary'
@@ -58,18 +57,18 @@ export function useSplitBi(trip: Trip | null): UseSplitBiResult {
     } finally {
       setIsLoading(false)
     }
-  }, [groupId])
+  }, [groupId, tripId])
 
   // Fetch expenses
   const fetchExpenses = useCallback(
     async (limit = 20) => {
-      if (!groupId) return
+      if (!groupId || !tripId) return
 
       setIsLoading(true)
       setError(null)
 
       try {
-        const data = await splitbiApi.getGroupExpenses(groupId, { limit })
+        const data = await splitbiApi.getGroupExpenses(tripId, { limit })
         setExpenses(data.expenses)
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Failed to fetch expenses'
@@ -79,17 +78,12 @@ export function useSplitBi(trip: Trip | null): UseSplitBiResult {
         setIsLoading(false)
       }
     },
-    [groupId]
+    [groupId, tripId]
   )
 
   // Create expense group for trip
   const createExpenseGroup = useCallback(
     async (tripToLink: Trip, currency = 'USD'): Promise<string | null> => {
-      if (!isConfigured) {
-        setError('SplitBi integration is not configured')
-        return null
-      }
-
       if (tripToLink.splitbiGroupId) {
         setError('Trip already has an expense group linked')
         return tripToLink.splitbiGroupId
@@ -99,34 +93,7 @@ export function useSplitBi(trip: Trip | null): UseSplitBiResult {
       setError(null)
 
       try {
-        // Get creator email from memberDetails
-        const creator = tripToLink.memberDetails.find(m => m.userId === tripToLink.createdBy)
-        if (!creator?.email) {
-          setError('Creator email not found')
-          return null
-        }
-
-        // Build members array with emails and display names
-        const members = tripToLink.memberDetails.map(m => ({
-          email: m.email,
-          displayName: m.displayName || undefined,
-        }))
-
-        const result = await splitbiApi.createGroup({
-          name: `${tripToLink.name} Expenses`,
-          currency,
-          creatorEmail: creator.email,
-          members,
-          externalId: tripToLink.id,
-          externalSource: 'tripbi',
-        })
-
-        // Update trip with the new group ID
-        const tripRef = doc(db, 'trips', tripToLink.id)
-        await updateDoc(tripRef, {
-          splitbiGroupId: result.groupId,
-        })
-
+        const result = await splitbiApi.createGroup(tripToLink.id, currency)
         return result.groupId
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Failed to create expense group'
@@ -137,13 +104,13 @@ export function useSplitBi(trip: Trip | null): UseSplitBiResult {
         setIsLoading(false)
       }
     },
-    [isConfigured]
+    []
   )
 
   // Sync members from trip to SplitBi group
   const syncMembers = useCallback(
-    async (tripToSync: Trip) => {
-      if (!groupId) {
+    async () => {
+      if (!groupId || !tripId) {
         setError('No expense group linked to this trip')
         return
       }
@@ -152,13 +119,7 @@ export function useSplitBi(trip: Trip | null): UseSplitBiResult {
       setError(null)
 
       try {
-        // Build members array with emails and display names
-        const members = tripToSync.memberDetails.map(m => ({
-          email: m.email,
-          displayName: m.displayName || undefined,
-        }))
-
-        await splitbiApi.addMembers(groupId, members)
+        await splitbiApi.syncMembers(tripId)
         // Refresh summary to show updated member count
         await fetchSummary()
       } catch (err) {
@@ -169,13 +130,13 @@ export function useSplitBi(trip: Trip | null): UseSplitBiResult {
         setIsLoading(false)
       }
     },
-    [groupId, fetchSummary]
+    [groupId, tripId, fetchSummary]
   )
 
   // Send invite emails to group members
   const sendInviteEmails = useCallback(
-    async (_tripToInvite: Trip, inviterName: string, inviterEmail: string) => {
-      if (!groupId) {
+    async () => {
+      if (!groupId || !tripId) {
         setError('No expense group linked to this trip')
         return null
       }
@@ -184,7 +145,7 @@ export function useSplitBi(trip: Trip | null): UseSplitBiResult {
       setError(null)
 
       try {
-        const result = await splitbiApi.sendInvites(groupId, inviterName, inviterEmail)
+        const result = await splitbiApi.sendInvites(tripId)
         return { sentCount: result.sentCount, failedCount: result.failedCount }
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Failed to send invite emails'
@@ -195,7 +156,7 @@ export function useSplitBi(trip: Trip | null): UseSplitBiResult {
         setIsLoading(false)
       }
     },
-    [groupId]
+    [groupId, tripId]
   )
 
   // Unlink expense group from trip
@@ -225,16 +186,15 @@ export function useSplitBi(trip: Trip | null): UseSplitBiResult {
 
   // Auto-fetch summary when group ID is available
   useEffect(() => {
-    if (groupId && isConfigured) {
+    if (groupId) {
       fetchSummary()
     } else {
       setSummary(null)
       setExpenses([])
     }
-  }, [groupId, isConfigured, fetchSummary])
+  }, [groupId, fetchSummary])
 
   return {
-    isConfigured,
     isLoading,
     error,
     summary,

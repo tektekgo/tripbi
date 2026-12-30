@@ -25,14 +25,14 @@ test.describe('Authentication Flow', () => {
     await page.goto('/')
 
     // Check for app name
-    await expect(page.locator('text=TripBi')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'TripBi' })).toBeVisible()
   })
 
   test('shows login button when not authenticated', async ({ page }) => {
     await page.goto('/')
 
     // Check for Google sign-in button
-    const signInButton = page.locator('text=Get Started with Google')
+    const signInButton = page.getByRole('button', { name: 'Continue with Google' })
     await expect(signInButton).toBeVisible()
   })
 
@@ -40,7 +40,7 @@ test.describe('Authentication Flow', () => {
     await page.goto('/')
 
     // Find and verify the sign-in button is enabled
-    const signInButton = page.locator('text=Get Started with Google')
+    const signInButton = page.getByRole('button', { name: 'Continue with Google' })
     await expect(signInButton).toBeEnabled()
   })
 
@@ -49,7 +49,7 @@ test.describe('Authentication Flow', () => {
 
     // Should show the landing/marketing content
     // Check for key landing page elements
-    await expect(page.locator('text=Plan trips together')).toBeVisible()
+    await expect(page.getByText('Plan together. Travel together.')).toBeVisible()
   })
 
   test('has proper page title', async ({ page }) => {
@@ -65,8 +65,8 @@ test.describe('Authentication Flow', () => {
     await page.goto('/')
 
     // Verify the page is usable on mobile
-    await expect(page.locator('text=TripBi')).toBeVisible()
-    await expect(page.locator('text=Get Started with Google')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'TripBi' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible()
   })
 })
 

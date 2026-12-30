@@ -5,13 +5,13 @@ test.describe('Home Page', () => {
     await page.goto('/');
 
     // Check that the page title or app name is visible
-    await expect(page.locator('text=TripBi')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'TripBi' })).toBeVisible();
   });
 
   test('should show sign in button when not authenticated', async ({ page }) => {
     await page.goto('/');
 
     // Check for sign in button
-    await expect(page.locator('text=Get Started with Google')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible();
   });
 });

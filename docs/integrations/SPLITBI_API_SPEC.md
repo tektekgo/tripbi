@@ -26,11 +26,7 @@ Authorization: Bearer TRIPBI_API_KEY_DEV
 
 ### TripBi Configuration
 
-Environment variables in TripBi:
-```
-VITE_SPLITBI_API_URL=https://us-central1-splitbi-dev.cloudfunctions.net/api
-VITE_SPLITBI_API_KEY=<api-key>
-```
+The key is the `SPLITBI_API_KEY` secret in Secret Manager. Only TripBi's `splitbi` Cloud Function (`functions/src/splitbi.ts`) reads it; the browser never calls SplitBi. The SplitBi address for each project is in the same file.
 
 ---
 

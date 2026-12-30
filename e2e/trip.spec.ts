@@ -6,7 +6,7 @@ test.describe('Trip Management (Unauthenticated)', () => {
 
     // When not authenticated, should show landing page
     // The sign-in button should be visible
-    await expect(page.locator('text=Get Started with Google')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Continue with Google' })).toBeVisible()
 
     // Should not show dashboard elements
     await expect(page.locator('text=My Trips')).not.toBeVisible()
@@ -35,8 +35,7 @@ test.describe('Trip UI Elements', () => {
     await expect(page.locator('body')).toBeVisible()
 
     // Should have some main content area
-    const mainContent = page.locator('main, [role="main"], #root')
-    await expect(mainContent).toBeVisible()
+    await expect(page.getByRole('main')).toBeVisible()
   })
 
   test('no broken images on landing', async ({ page }) => {
@@ -80,7 +79,7 @@ test.describe('Performance', () => {
     await page.goto('/')
 
     // The app name should be visible almost immediately
-    await expect(page.locator('text=TripBi')).toBeVisible({ timeout: 5000 })
+    await expect(page.getByRole('heading', { name: 'TripBi' })).toBeVisible({ timeout: 5000 })
   })
 })
 
@@ -101,6 +100,6 @@ test.describe('Error Handling', () => {
 
     // Should still be able to navigate back to home
     await page.goto('/')
-    await expect(page.locator('text=TripBi')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'TripBi' })).toBeVisible()
   })
 })
