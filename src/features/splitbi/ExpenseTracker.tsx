@@ -9,7 +9,6 @@ import { useState } from 'react'
 import type { Trip, TripMember } from '@/types'
 import { useAuth } from '@/contexts/AuthContext'
 import { useSplitBi } from '@/hooks/useSplitBi'
-import EmptyState from '@/components/ui/EmptyState'
 import ExpenseSummary from './ExpenseSummary'
 import ExpenseList from './ExpenseList'
 
@@ -36,7 +35,6 @@ const CURRENCY_OPTIONS = [
 export default function ExpenseTracker({ trip, members, onGroupLinked }: ExpenseTrackerProps) {
   const { user } = useAuth()
   const {
-    isConfigured,
     isLoading,
     error,
     summary,
@@ -56,22 +54,6 @@ export default function ExpenseTracker({ trip, members, onGroupLinked }: Expense
   const [justEnabled, setJustEnabled] = useState(false)
   const [inviteResult, setInviteResult] = useState<{ sentCount: number; failedCount: number } | null>(null)
   const [sendingInvites, setSendingInvites] = useState(false)
-
-  // Not configured state
-  if (!isConfigured) {
-    return (
-      <EmptyState
-        icon={
-          <svg className="w-8 h-8" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
-              d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
-        }
-        title="Expense tracking not configured"
-        description="SplitBi integration is not set up for this environment."
-      />
-    )
-  }
 
   // No linked group - show enable option with impactful design
   if (!trip.splitbiGroupId) {
@@ -240,9 +222,9 @@ export default function ExpenseTracker({ trip, members, onGroupLinked }: Expense
               <div className="flex flex-wrap gap-3">
                 <button
                   onClick={async () => {
-                    if (!user?.displayName || !user?.email) return
+                    if (!user?.email) return
                     setSendingInvites(true)
-                    const result = await sendInviteEmails(trip, user.displayName, user.email)
+                    const result = await sendInviteEmails()
                     setSendingInvites(false)
                     if (result) {
                       setInviteResult(result)
@@ -411,7 +393,7 @@ export default function ExpenseTracker({ trip, members, onGroupLinked }: Expense
           <div className="flex items-center gap-3">
             <button
               onClick={async () => {
-                await syncMembers(trip)
+                await syncMembers()
                 setSyncSuccess(true)
                 setTimeout(() => setSyncSuccess(false), 3000)
               }}

@@ -5,8 +5,10 @@
  * Pattern aligned with SplitBi for consistency.
  */
 
-import * as functions from 'firebase-functions';
+import * as functions from 'firebase-functions/v1';
 import { Resend } from 'resend';
+
+export { splitbi } from './splitbi';
 
 // Initialize Resend with API key from environment variables
 // Set in functions/.env file as RESEND_API_KEY=your_key
@@ -29,7 +31,7 @@ interface SendInviteEmailData {
 /**
  * Send an invitation email using Resend
  */
-export const sendInviteEmail = functions.https.onCall(async (data: SendInviteEmailData, context) => {
+export const sendInviteEmail = functions.runWith({ maxInstances: 5 }).https.onCall(async (data: SendInviteEmailData, context) => {
   // Verify the user is authenticated
   if (!context.auth) {
     throw new functions.https.HttpsError(

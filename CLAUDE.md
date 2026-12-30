@@ -94,7 +94,7 @@ src/
 ├── hooks/useSplitBi.ts  # SplitBi API operations
 ├── lib/splitbi.ts       # SplitBi REST client (email-based identity)
 └── utils/timezone.ts    # Timezone utilities
-functions/src/index.ts   # sendInviteEmail (Resend)
+functions/src/index.ts   # sendInviteEmail (Resend), splitbi (calls SplitBi's API)
 firestore.rules / firestore.indexes.json / storage.rules
 ```
 
@@ -136,7 +136,7 @@ TripBi calls SplitBi's REST API with an API key; **email addresses** are the cro
 
 Flow: "Enable Expense Tracking" → `POST /v1/groups` with member emails → store returned `groupId` in trip's `splitbiGroupId` → optional email invites → members add expenses in SplitBi → TripBi renders summary via `GET /v1/groups/:id/summary` + `/expenses`; new trip members sync via `POST /v1/groups/:id/members`.
 
-Env vars: `VITE_SPLITBI_API_URL` (dev: `https://us-central1-splitbi-dev.cloudfunctions.net/api`), `VITE_SPLITBI_API_KEY`.
+The browser never calls SplitBi: it calls the `splitbi` Cloud Function (`functions/src/splitbi.ts`), which checks trip membership and reads the key from the `SPLITBI_API_KEY` secret. The SplitBi address per project is in that file. Never put a secret key in a `VITE_` variable.
 Contract: `docs/integrations/SPLITBI_API_SPEC.md`. Server side lives in `../splitbi/functions/src/api/`.
 
 ---
